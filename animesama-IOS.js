@@ -1,170 +1,220 @@
 // ==UserScript==
-// @name        Anime-Sama ULTRA (iOS Final v7.3)
-// @namespace   AnimeSamaUltra
-// @description Redirection auto + Sauvegarde Cloud + Menu Admin Pro
-// @version     7.3
-// @match       https://anime-sama.pw/*
-// @match       https://www.anime-sama.pw/*
-// @match       https://anime-sama.fr/*
-// @match       https://www.anime-sama.fr/*
-// @match       https://anime-sama.tv/*
-// @match       https://www.anime-sama.tv/*
-// @match       https://anime-sama.org/*
-// @match       https://www.anime-sama.org/*
-// @include     https://anime-sama.pw/*
-// @include     https://anime-sama.fr/*
-// @include     https://anime-sama.tv/*
-// @grant       GM.setValue
-// @grant       GM.getValue
-// @run-at      document-idle
+// @name         Anime-Sama (Android Clone) 🤖
+// @namespace    https://github.com/ton-pseudo/anime-clone
+// @version      3.1
+// @description  Réplique exacte de l'app Android : Redirection, Sync stricte et Menu Admin (Fix JSON).
+// @author       El Patrón
+// @match        https://anime-sama.pw/*
+// @match        https://anime-sama.fr/*
+// @match        https://*/*
+// @grant        GM.setValue
+// @grant        GM.getValue
+// @grant        GM.deleteValue
+// @grant        GM.xmlHttpRequest
+// @run-at       document-end
+// @icon         https://anime-sama.fr/template/images/logo_court.png
 // ==/UserScript==
 
-(async function() {
+(function() {
     'use strict';
 
-    // =================================================================
-    // 1. REDIRECTION AUTOMATIQUE (Boussole .pw)
-    // =================================================================
-    if (window.location.href.includes("anime-sama.pw")) {
-        const link = document.querySelector('a.btn-primary');
-        if (link && link.href) {
-            const overlay = document.createElement('div');
-            // MISE A JOUR TEXTE : Identique à Android
-            overlay.innerHTML = `
-                <div style="text-align:center;">
-                    <img src="https://anime-sama.pw/logo_icon.png" style="width:100px; border-radius:20px; margin-bottom:20px; box-shadow: 0 0 20px #3498db;">
-                    <h2 style="color:white; font-family:sans-serif; margin:0; font-size:22px;">Connexion au serveur...</h2>
-                    <p style="color:#AAAAAA; font-size:12px; margin-top:10px; font-style:italic;">Application réalisée par un fan (non officiel)</p>
-                </div>
-            `;
-            Object.assign(overlay.style, {
-                position: 'fixed', top: 0, left: 0, width: '100%', height: '100%',
-                backgroundColor: '#1a1a1a', display: 'flex',
-                justifyContent: 'center', alignItems: 'center', zIndex: '999999'
-            });
-            document.body.appendChild(overlay);
-            setTimeout(() => { window.location.href = link.href; }, 1500);
-        }
-        return; 
+    // --- 🌵 CONSTANTES 🌵 ---
+    const PREFS_KEY_DATA = "localStorageData";
+
+    // Sécurité iframe
+    if (window.top !== window.self) return;
+
+    console.log("🌮 Anime-Sama Clone v3.1 : Ready to cook!");
+
+    // --- 🎨 1. LE SPLASH SCREEN ---
+    function showSplashScreen() {
+        if (document.getElementById('loadingLayout')) return;
+
+        const layout = document.createElement('div');
+        layout.id = 'loadingLayout';
+        layout.style = `
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #1a1a1a; z-index: 99999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            font-family: sans-serif;
+        `;
+
+        layout.innerHTML = `
+            <img src="https://anime-sama.fr/template/images/logo_court.png" style="width: 120px; height: 120px; margin-bottom: 20px; border-radius: 20px;">
+            <div style="font-size: 18px; color: #FFFFFF; font-weight: bold;">Connexion au serveur...</div>
+            <div style="font-size: 12px; color: #AAAAAA; margin-top: 8px; font-style: italic;">Application réalisée par un fan (non officiel)</div>
+        `;
+        document.body.appendChild(layout);
     }
 
-    // =================================================================
-    // 2. LA VALISE DIPLOMATIQUE (Sauvegarde Auto Invisible)
-    // =================================================================
-    const KEYS_TO_SAVE = ['histoNom', 'histoUrl', 'histoImg', 'histoType', 'histoLang', 'histoEp'];
-
-    async function autoSync() {
-        try {
-            let localData = {};
-            const checkData = localStorage.getItem('histoNom');
-            const hasLocalData = (checkData && checkData !== "[]" && checkData.length > 5);
-            const cloudStr = await GM.getValue('AS_CLOUD_SAVE', '{}');
-            const cloudData = JSON.parse(cloudStr);
-            const hasCloudData = (cloudData.histoNom && cloudData.histoNom.length > 5);
-
-            if (!hasLocalData && hasCloudData) {
-                console.log("♻️ Restauration Auto...");
-                for (const key in cloudData) {
-                    if (cloudData[key]) localStorage.setItem(key, cloudData[key]);
-                }
-                // MISE A JOUR TEXTE
-                showToast("♻️ Historique restauré avec succès !");
-                setTimeout(() => location.reload(), 1500);
-            }
-            else if (hasLocalData) {
-                KEYS_TO_SAVE.forEach(key => localData[key] = localStorage.getItem(key));
-                const newCloudStr = JSON.stringify(localData);
-                if (newCloudStr !== cloudStr) {
-                    await GM.setValue('AS_CLOUD_SAVE', newCloudStr);
-                    console.log("💾 Sauvegarde Cloud OK");
-                }
-            }
-        } catch (e) { console.error("Erreur Sync:", e); }
-    }
-
-    await autoSync();
-    setInterval(autoSync, 15000);
-
-
-    // =================================================================
-    // 3. LE MENU ADMIN PRO (RADAR PERMANENT)
-    // =================================================================
-    setInterval(() => {
+    // --- 🧠 2. LOGIQUE PRINCIPALE ---
+    async function init() {
         const currentUrl = window.location.href;
-        
-        if (currentUrl.includes("profil") && !document.getElementById('btn-admin-v7')) {
-            
-            console.log("👤 Profil détecté : Création du bouton...");
-            const btn = document.createElement('img');
-            btn.id = 'btn-admin-v7';
-            btn.src = "https://anime-sama.pw/logo_icon.png";
-            
-            Object.assign(btn.style, {
-                position: 'fixed', top: '120px', right: '20px',
-                width: '60px', height: '60px', borderRadius: '50%',
-                border: '2px solid #3498db', zIndex: '999999', cursor: 'pointer',
-                boxShadow: '0 4px 15px rgba(0,0,0,0.6)', transition: 'transform 0.2s'
-            });
 
-            btn.onmousedown = () => btn.style.transform = "scale(0.9)";
-            btn.onmouseup = () => btn.style.transform = "scale(1)";
-
-            btn.addEventListener('click', async function() {
-                const cloudStr = await GM.getValue('AS_CLOUD_SAVE', '{}');
-                const cloudSize = cloudStr.length > 5 ? "✅ Synchronisé" : "⚠️ Vide";
-
-                // MISE A JOUR TEXTE : Style Android
-                const choix = prompt(
-                    "PARAMÈTRES AVANCÉS (FAN APP)\n" +
-                    "État Cloud : " + cloudSize + "\n\n" +
-                    "1. 📤 Exporter progression (Sauvegarde)\n" +
-                    "2. 📥 Importer progression (Restauration)\n" +
-                    "3. 🗑️ Vider l'historique (Reset)\n\n" +
-                    "Tapez le numéro :"
-                );
-
-                if (choix === "1") {
-                    await autoSync();
-                    alert("✅ Données sauvegardées avec succès !");
-                }
-                else if (choix === "2") {
-                    const data = JSON.parse(cloudStr);
-                    if(data.histoNom) {
-                        for (const key in data) localStorage.setItem(key, data[key]);
-                        alert("✅ Données restaurées avec succès !");
-                        location.reload();
-                    } else alert("❌ Aucune donnée trouvée.");
-                }
-                else if (choix === "3") {
-                    if(confirm("⚠️ Vider l'historique ? (Irréversible)")) {
-                        localStorage.clear();
-                        await GM.setValue('AS_CLOUD_SAVE', '{}');
-                        alert("🧹 Données effacées avec succès.");
-                        location.reload();
-                    }
-                }
-            });
-
-            document.body.appendChild(btn);
+        // CAS A : Boussole (anime-sama.pw)
+        if (currentUrl.includes("anime-sama.pw")) {
+            showSplashScreen();
+            recupererLeVraiLien();
         }
-        
-        else if (!currentUrl.includes("profil") && document.getElementById('btn-admin-v7')) {
-            document.getElementById('btn-admin-v7').remove();
+        // CAS B : Vrai site
+        else if (!currentUrl.includes("google") && !currentUrl.includes("cloudflare")) {
+            await gererSauvegardeEtRestauration();
+
+            if (currentUrl.includes("/profil")) {
+                afficherBoutonAdmin();
+            }
         }
-
-    }, 1000); 
-
-    function showToast(text) {
-        const t = document.createElement('div');
-        t.innerText = text;
-        Object.assign(t.style, {
-            position: 'fixed', bottom: '20px', left: '50%', transform: 'translateX(-50%)',
-            background: '#333', color: '#fff', padding: '10px 20px', borderRadius: '20px',
-            zIndex: '999999', fontSize: '14px', boxShadow: '0 5px 15px rgba(0,0,0,0.5)',
-            fontFamily: 'sans-serif'
-        });
-        document.body.appendChild(t);
-        setTimeout(() => t.remove(), 3000);
     }
+
+    // --- 🧭 REDIRECTION ---
+    function recupererLeVraiLien() {
+        const btn = document.querySelector('a.btn-primary');
+        if (btn) {
+            window.location.href = btn.href;
+        } else {
+            setTimeout(recupererLeVraiLien, 500);
+        }
+    }
+
+    // --- 💾 SAUVEGARDE & RESTAURATION ---
+    async function gererSauvegardeEtRestauration() {
+        const backupDataStr = await GM.getValue(PREFS_KEY_DATA, "{}");
+        let backupData = {};
+        try {
+            backupData = JSON.parse(backupDataStr);
+        } catch(e) {
+            console.error("Backup corrompu, on repart à zéro amigo.");
+        }
+
+        const localLength = localStorage.length;
+        const backupLength = Object.keys(backupData).length;
+
+        // RESTAURATION (Si local est vide ET backup existe)
+        if (localLength < 2 && backupLength > 0) {
+            console.log("♻️ Restauration en cours...");
+            for (const key in backupData) {
+                localStorage.setItem(key, backupData[key]);
+            }
+            showToast("♻️ Historique restauré !");
+            setTimeout(() => window.location.reload(), 2000);
+        }
+        // SAUVEGARDE (Si local est plein)
+        else if (localLength > 5) {
+            const currentDataStr = JSON.stringify(localStorage);
+            if (currentDataStr !== JSON.stringify(backupData)) {
+                // Copie propre du localStorage
+                let dataToSave = {};
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    dataToSave[key] = localStorage.getItem(key);
+                }
+                await GM.setValue(PREFS_KEY_DATA, JSON.stringify(dataToSave));
+            }
+        }
+    }
+
+    // --- ⚙️ MENU ADMIN ---
+    function afficherBoutonAdmin() {
+        if (document.getElementById('btnAdmin')) return;
+
+        const btn = document.createElement('div');
+        btn.id = 'btnAdmin';
+        btn.innerHTML = '⚙️';
+        btn.style = `
+            position: fixed; top: 100px; right: 20px;
+            width: 50px; height: 50px;
+            background: rgba(0,0,0,0.5); color: white; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 24px; cursor: pointer; z-index: 9999;
+        `;
+
+        btn.onclick = () => {
+            const choice = prompt(
+                "Paramètres Avancés (Fan App)\n\n" +
+                "0: 🗑️ Vider l'historique (Reset)\n" +
+                "1: 📤 Exporter progression (Copier)\n" +
+                "2: 📥 Importer progression (Coller)\n\n" +
+                "Entrez le numéro :"
+            );
+
+            if (choice === '0') viderHistorique();
+            if (choice === '1') exporterProgression();
+            if (choice === '2') importerProgression();
+        };
+
+        document.body.appendChild(btn);
+    }
+
+    // --- ACTIONS ADMIN ---
+    async function viderHistorique() {
+        localStorage.clear();
+        await GM.deleteValue(PREFS_KEY_DATA);
+        alert("🧹 Données effacées !");
+        window.location.reload();
+    }
+
+    function exporterProgression() {
+        const data = JSON.stringify(localStorage);
+        // Fallback pour copier si navigator.clipboard échoue
+        const el = document.createElement('textarea');
+        el.value = data;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+        alert("✅ Données copiées !");
+    }
+
+    function importerProgression() {
+        const rawJson = prompt("Collez le code JSON ici...");
+        if (!rawJson) return;
+
+        try {
+            // FIX v3.1 : On essaie de parser directement d'abord !
+            let data;
+
+            // Tentative 1 : JSON direct (Le cas normal)
+            try {
+                data = JSON.parse(rawJson);
+            } catch (e) {
+                // Tentative 2 : Si c'est une string encodée (double quote au début)
+                if (rawJson.startsWith('"')) {
+                    const unescaped = JSON.parse(rawJson); // Enlève la première couche de string
+                    data = JSON.parse(unescaped); // Parse le vrai objet
+                } else {
+                    throw e; // C'est vraiment cassé
+                }
+            }
+
+            // Injection
+            if (data && typeof data === 'object') {
+                for (const key in data) {
+                    localStorage.setItem(key, data[key]);
+                }
+                alert("📥 Injection réussie !");
+                window.location.reload();
+            } else {
+                throw new Error("Ce n'est pas un objet JSON valide.");
+            }
+
+        } catch (e) {
+            alert("❌ Erreur de format (v3.1) : " + e.message);
+        }
+    }
+
+    // --- UTILITAIRE : Toast ---
+    function showToast(text) {
+        const toast = document.createElement('div');
+        toast.innerText = text;
+        toast.style = `
+            position: fixed; bottom: 50px; left: 50%; transform: translateX(-50%);
+            background: rgba(50, 50, 50, 0.9); color: white; padding: 12px 24px;
+            border-radius: 25px; font-size: 14px; z-index: 100000;
+        `;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    init();
 
 })();
